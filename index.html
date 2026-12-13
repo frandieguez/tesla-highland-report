@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tesla Model 3 Highland — Ofertas < €32k en España</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background: #f8f9fa; }
+    .table th { position: sticky; top: 0; background: #212529; color: white; z-index: 1; }
+    .badge-source { font-size: 0.75rem; }
+    .price { font-weight: 600; color: #198754; }
+    .km { color: #6c757d; }
+    .seller-profesional { background: #e7f1ff; color: #0d6efd; }
+    .seller-particular { background: #f0fdf4; color: #198754; }
+    .last-updated { font-size: 0.875rem; color: #6c757d; }
+    @media (max-width: 768px) { .table td, .table th { padding: 0.5rem 0.25rem; font-size: 0.875rem; } }
+  </style>
+</head>
+<body>
+  <div class="container py-4">
+    <header class="mb-4">
+      <h1 class="h3 mb-1"><i class="bi bi-car-front-fill me-2"></i>Tesla Model 3 Highland</h1>
+      <p class="text-muted mb-0">Ofertas de segunda mano <strong>≤ 32 000 €</strong> en España — actualización cada 48 h</p>
+      <p class="last-updated mt-2" id="lastUpdated">Cargando…</p>
+    </header>
+
+    <div class="card shadow-sm">
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0" id="listingsTable">
+            <thead>
+              <tr>
+                <th style="width: 35%">Título</th>
+                <th style="width: 12%">Precio</th>
+                <th style="width: 10%">Km</th>
+                <th style="width: 8%">Año</th>
+                <th style="width: 10%">Vendedor</th>
+                <th style="width: 10%">Fuente</th>
+                <th style="width: 15%">Enlace</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="card-footer text-muted small py-2" id="summary"></div>
+      </div>
+    </div>
+
+    <footer class="text-center text-muted small mt-4 mb-3">
+      Datos scrapeados de portales públicos. <a href="https://github.com/tu-usuario/tesla-highland-hunter" target="_blank">Código abierto</a>.
+    </footer>
+  </div>
+
+  <script>
+    async function loadData() {
+      try {
+        const resp = await fetch('data/current.json', { cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        render(data);
+      } catch (e) {
+        document.getElementById('tbody').innerHTML = 
+          `<tr><td colspan="7" class="text-center text-danger py-4">Error cargando datos: ${e.message}</td></tr>`;
+        console.error(e);
+      }
+    }
+
+    function render(data) {
+      const tbody = document.getElementById('tbody');
+      const summary = document.getElementById('summary');
+      const updated = document.getElementById('lastUpdated');
+      
+      if (!data.listings || data.listings.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4">No hay ofertas en este momento</td></tr>';
+        summary.textContent = '0 resultados';
+        updated.textContent = 'Última actualización: ' + new Date(data.fetched_at).toLocaleString('es-ES');
+        return;
+      }
+
+      // Sort: price asc, then km asc
+      const sorted = [...data.listings].sort((a, b) => {
+        const pa = a.price || 999999;
+        const pb = b.price || 999999;
+        if (pa !== pb) return pa - pb;
+        return (a.km || 999999) - (b.km || 999999);
+      });
+
+      tbody.innerHTML = sorted.map(l => {
+        const sellerClass = l.seller === 'profesional' ? 'seller-profesional' : 'seller-particular';
+        return `<tr>
+          <td><strong>${escapeHtml(l.title || 'Sin título')}</strong></td>
+          <td class="price">${l.price ? l.price.toLocaleString('es-ES') + ' €' : '—'}</td>
+          <td class="km">${l.km ? l.km.toLocaleString('es-ES') + ' km' : '—'}</td>
+          <td>${l.year || '—'}</td>
+          <td><span class="badge ${sellerClass}">${escapeHtml(l.seller)}</span></td>
+          <td><span class="badge badge-source bg-secondary">${escapeHtml(l.source)}</span></td>
+          <td><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right"></i> Ver</a></td>
+        </tr>`;
+      }).join('');
+
+      summary.textContent = `${sorted.length} ofertas — precio medio: ${Math.round(sorted.filter(x=>x.price).reduce((a,b)=>a+b.price,0)/sorted.filter(x=>x.price).length || 0).toLocaleString('es-ES')} €`;
+      updated.textContent = 'Última actualización: ' + new Date(data.fetched_at).toLocaleString('es-ES');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    }
+
+    loadData();
+    // Auto-refresh every 10 min while page open
+    setInterval(loadData, 10 * 60 * 1000);
+  </script>
+</body>
+</html>
